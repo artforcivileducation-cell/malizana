@@ -4,19 +4,26 @@ import { useRouter } from 'expo-router';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { CountryCodeSelector } from '@/components/ui/CountryCodeSelector';
+import { AvatarUpload } from '@/components/ui/AvatarUpload';
+import { Toast } from '@/components/ui/Toast';
 import { Colors, Typography, Spacing } from '@/constants/design-tokens';
 import { countries } from '@/constants/countries';
-import { copy } from '@/constants/copy';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useAnalytics } from '@/hooks/useAnalytics';
+import { useToast } from '@/hooks/useToast';
 import { Country } from '@/types';
 
 export default function SignupScreen() {
   const router = useRouter();
-  const [language] = useState<'en' | 'sw'>('en');
+  const { t } = useLanguage();
+  const { trackSignUpStarted, trackOtpSent } = useAnalytics();
+  const { toasts, hideToast, showSuccess } = useToast();
   const [selectedCountry, setSelectedCountry] = useState<Country>(countries[0]);
   const [formData, setFormData] = useState({
     fullName: '',
     phoneNumber: '',
     email: '',
+    profilePhoto: '',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -25,20 +32,20 @@ export default function SignupScreen() {
     const newErrors: Record<string, string> = {};
 
     if (!formData.fullName.trim()) {
-      newErrors.fullName = language === 'en' ? 'Full name is required' : 'Jina kamili linahitajika';
+      newErrors.fullName = t('language') === 'en' ? 'Full name is required' : 'Jina kamili linahitajika';
     }
 
     if (!formData.phoneNumber.trim()) {
-      newErrors.phoneNumber = language === 'en' ? 'Phone number is required' : 'Nambari ya simu inahitajika';
+      newErrors.phoneNumber = t('language') === 'en' ? 'Phone number is required' : 'Nambari ya simu inahitajika';
     } else {
       const cleaned = formData.phoneNumber.replace(/\D/g, '');
       if (cleaned.length < 9) {
-        newErrors.phoneNumber = copy.login.invalidPhone[language];
+        newErrors.phoneNumber = t('login.invalidPhone');
       }
     }
 
     if (formData.email && !/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = language === 'en' ? 'Invalid email address' : 'Anwani ya barua pepe si sahihi';
+      newErrors.email = t('language') === 'en' ? 'Invalid email address' : 'Anwani ya barua pepe si sahihi';
     }
 
     setErrors(newErrors);
@@ -49,6 +56,8 @@ export default function SignupScreen() {
     if (!validateForm()) return;
 
     setLoading(true);
+    trackSignUpStarted('phone');
+    trackOtpSent(selectedCountry.dialCode, formData.phoneNumber.slice(-4));
     
     // Simulate API call
     setTimeout(() => {
@@ -58,7 +67,12 @@ export default function SignupScreen() {
   };
 
   const handleSocialSignup = (provider: string) => {
-    console.log(`Sign up with ${provider}`);
+    trackSignUpStarted(provider as 'google' | 'apple');
+    showSuccess(`Signing up with ${provider}...`);
+    // Simulate auto-skip OTP for social login
+    setTimeout(() => {
+      router.push('/(tabs)');
+    }, 1500);
   };
 
   const updateFormData = (key: string, value: string) => {
@@ -70,6 +84,9 @@ export default function SignupScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      {toasts.map(toast => (
+        <Toast key={toast.id} message={toast} onHide={hideToast} />
+      ))}
       <KeyboardAvoidingView 
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardView}>
@@ -77,18 +94,25 @@ export default function SignupScreen() {
           <View style={styles.header}>
             <TouchableOpacity 
               style={styles.backButton}
-              onPress={() => router.back()}>
+              onPress={() => router.back()}
+              accessibilityLabel="Go back"
+              accessibilityRole="button">
               <Text style={styles.backText}>←</Text>
             </TouchableOpacity>
             <Text style={styles.title}>
-              {copy.signup.title[language]}
+              {t('signup.title')}
             </Text>
           </View>
 
           <View style={styles.form}>
+            <AvatarUpload
+              placeholder={t('signup.uploadPhoto')}
+              onImageSelect={(uri) => updateFormData('profilePhoto', uri)}
+            />
+
             <Input
-              label={copy.signup.fullName[language]}
-              placeholder={copy.signup.fullName[language]}
+              label={t('signup.fullName')}
+              placeholder={t('signup.fullName')}
               value={formData.fullName}
               onChangeText={(text) => updateFormData('fullName', text)}
               error={errors.fullName}
@@ -102,7 +126,7 @@ export default function SignupScreen() {
               />
               <View style={styles.phoneInputWrapper}>
                 <Input
-                  placeholder={copy.login.phonePlaceholder[language]}
+                  placeholder={t('login.phonePlaceholder')}
                   value={formData.phoneNumber}
                   onChangeText={(text) => updateFormData('phoneNumber', text)}
                   keyboardType="phone-pad"
@@ -112,8 +136,8 @@ export default function SignupScreen() {
             </View>
 
             <Input
-              label={copy.signup.email[language]}
-              placeholder={copy.signup.email[language]}
+              label={t('signup.email')}
+              placeholder={t('signup.email')}
               value={formData.email}
               onChangeText={(text) => updateFormData('email', text)}
               keyboardType="email-address"
@@ -122,7 +146,7 @@ export default function SignupScreen() {
             />
 
             <Button
-              title={copy.signup.createAccount[language]}
+              title={t('signup.createAccount')}
               onPress={handleCreateAccount}
               loading={loading}
               fullWidth
@@ -131,14 +155,14 @@ export default function SignupScreen() {
             <View style={styles.divider}>
               <View style={styles.dividerLine} />
               <Text style={styles.dividerText}>
-                {copy.login.orContinueWith[language]}
+                {t('login.orContinueWith')}
               </Text>
               <View style={styles.dividerLine} />
             </View>
 
             <View style={styles.socialButtons}>
               <Button
-                title={copy.login.continueWithGoogle[language]}
+                title={t('login.continueWithGoogle')}
                 onPress={() => handleSocialSignup('google')}
                 variant="ghost"
                 fullWidth
@@ -146,7 +170,7 @@ export default function SignupScreen() {
               
               {Platform.OS === 'ios' && (
                 <Button
-                  title={copy.login.continueWithApple[language]}
+                  title={t('login.continueWithApple')}
                   onPress={() => handleSocialSignup('apple')}
                   variant="ghost"
                   fullWidth
@@ -157,14 +181,16 @@ export default function SignupScreen() {
 
           <View style={styles.footer}>
             <Text style={styles.legalText}>
-              {copy.login.legal[language]}
+              {t('login.legal')}
             </Text>
             
             <TouchableOpacity
               style={styles.loginLink}
-              onPress={() => router.push('/login')}>
+              onPress={() => router.push('/login')}
+              accessibilityLabel="Go to login"
+              accessibilityRole="button">
               <Text style={styles.loginText}>
-                {language === 'en' ? 'Already have an account? Log in' : 'Tayari una akaunti? Ingia'}
+                {t('language') === 'en' ? 'Already have an account? Log in' : 'Tayari una akaunti? Ingia'}
               </Text>
             </TouchableOpacity>
           </View>

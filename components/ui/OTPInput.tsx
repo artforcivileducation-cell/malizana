@@ -56,6 +56,8 @@ export const OTPInput: React.FC<OTPInputProps> = ({ length, value, onChange }) =
           keyboardType="numeric"
           maxLength={1}
           selectTextOnFocus
+          accessibilityLabel={`OTP digit ${index + 1}`}
+          accessibilityRole="text"
         />
       ))}
     </View>

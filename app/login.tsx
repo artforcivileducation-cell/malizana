@@ -6,16 +6,22 @@ import { Input } from '@/components/ui/Input';
 import { CountryCodeSelector } from '@/components/ui/CountryCodeSelector';
 import { Colors, Typography, Spacing } from '@/constants/design-tokens';
 import { countries, formatPhoneNumber } from '@/constants/countries';
-import { copy } from '@/constants/copy';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useAnalytics } from '@/hooks/useAnalytics';
+import { useToast } from '@/hooks/useToast';
+import { Toast } from '@/components/ui/Toast';
 import { Country } from '@/types';
 
 export default function LoginScreen() {
   const router = useRouter();
-  const [language] = useState<'en' | 'sw'>('en');
+  const { t } = useLanguage();
+  const { trackSignUpStarted, trackOtpSent } = useAnalytics();
+  const { toasts, hideToast, showError } = useToast();
   const [selectedCountry, setSelectedCountry] = useState<Country>(countries[0]); // Default to Kenya
   const [phoneNumber, setPhoneNumber] = useState('');
   const [phoneError, setPhoneError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showEmailOption, setShowEmailOption] = useState(false);
 
   const validatePhone = (phone: string): boolean => {
     const cleaned = phone.replace(/\D/g, '');
@@ -34,33 +40,46 @@ export default function LoginScreen() {
     setPhoneError('');
     
     if (!validatePhone(phoneNumber)) {
-      setPhoneError(copy.login.invalidPhone[language]);
+      setPhoneError(t('login.invalidPhone'));
       return;
     }
 
     setLoading(true);
+    trackSignUpStarted('phone');
+    trackOtpSent(selectedCountry.dialCode, phoneNumber.slice(-4));
     
     // Simulate API call
     setTimeout(() => {
       setLoading(false);
-      router.push('/otp-verification');
+      // Simulate existing user check
+      if (phoneNumber === '712345678') {
+        setShowEmailOption(true);
+      } else {
+        router.push('/otp-verification');
+      }
     }, 1500);
   };
 
   const handleSocialLogin = (provider: string) => {
-    // In real app, implement social login
-    console.log(`Login with ${provider}`);
+    trackSignUpStarted(provider as 'google' | 'apple');
+    // Simulate social login
+    setTimeout(() => {
+      router.push('/(tabs)');
+    }, 1000);
   };
 
   return (
     <SafeAreaView style={styles.container}>
+      {toasts.map(toast => (
+        <Toast key={toast.id} message={toast} onHide={hideToast} />
+      ))}
       <KeyboardAvoidingView 
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardView}>
         <View style={styles.content}>
           <View style={styles.header}>
             <Text style={styles.title}>
-              {copy.login.title[language]}
+              {t('login.title')}
             </Text>
           </View>
 
@@ -72,11 +91,12 @@ export default function LoginScreen() {
               />
               <View style={styles.phoneInputWrapper}>
                 <Input
-                  placeholder={copy.login.phonePlaceholder[language]}
+                  placeholder={t('login.phonePlaceholder')}
                   value={phoneNumber}
                   onChangeText={(text) => {
                     setPhoneNumber(text);
                     if (phoneError) setPhoneError('');
+                    setShowEmailOption(false);
                   }}
                   keyboardType="phone-pad"
                   error={phoneError}
@@ -84,8 +104,20 @@ export default function LoginScreen() {
               </View>
             </View>
 
+            {showEmailOption && (
+              <TouchableOpacity 
+                style={styles.emailOption}
+                onPress={() => showError(t('login.loginWithEmail'))}
+                accessibilityLabel={t('login.loginWithEmail')}
+                accessibilityRole="button">
+                <Text style={styles.emailOptionText}>
+                  {t('login.loginWithEmail')}
+                </Text>
+              </TouchableOpacity>
+            )}
+
             <Button
-              title={copy.login.sendCode[language]}
+              title={t('login.sendCode')}
               onPress={handleSendCode}
               loading={loading}
               fullWidth
@@ -94,14 +126,14 @@ export default function LoginScreen() {
             <View style={styles.divider}>
               <View style={styles.dividerLine} />
               <Text style={styles.dividerText}>
-                {copy.login.orContinueWith[language]}
+                {t('login.orContinueWith')}
               </Text>
               <View style={styles.dividerLine} />
             </View>
 
             <View style={styles.socialButtons}>
               <Button
-                title={copy.login.continueWithGoogle[language]}
+                title={t('login.continueWithGoogle')}
                 onPress={() => handleSocialLogin('google')}
                 variant="ghost"
                 fullWidth
@@ -109,7 +141,7 @@ export default function LoginScreen() {
               
               {Platform.OS === 'ios' && (
                 <Button
-                  title={copy.login.continueWithApple[language]}
+                  title={t('login.continueWithApple')}
                   onPress={() => handleSocialLogin('apple')}
                   variant="ghost"
                   fullWidth
@@ -120,14 +152,16 @@ export default function LoginScreen() {
 
           <View style={styles.footer}>
             <Text style={styles.legalText}>
-              {copy.login.legal[language]}
+              {t('login.legal')}
             </Text>
             
             <TouchableOpacity
               style={styles.signupLink}
-              onPress={() => router.push('/signup')}>
+              onPress={() => router.push('/signup')}
+              accessibilityLabel="Sign up for new account"
+              accessibilityRole="button">
               <Text style={styles.signupText}>
-                {language === 'en' ? "Don't have an account? Sign up" : "Huna akaunti? Jisajili"}
+                {t('language') === 'en' ? "Don't have an account? Sign up" : "Huna akaunti? Jisajili"}
               </Text>
             </TouchableOpacity>
           </View>
@@ -186,6 +220,17 @@ const styles = StyleSheet.create({
   },
   socialButtons: {
     gap: Spacing.md,
+  },
+  emailOption: {
+    alignItems: 'center',
+    paddingVertical: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  emailOptionText: {
+    ...Typography.body,
+    color: Colors.primary.main,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
   footer: {
     paddingVertical: Spacing.lg,

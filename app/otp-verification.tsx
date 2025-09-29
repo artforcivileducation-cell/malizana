@@ -1,21 +1,28 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button } from '@/components/ui/Button';
 import { OTPInput } from '@/components/ui/OTPInput';
+import { Toast } from '@/components/ui/Toast';
 import { Colors, Typography, Spacing } from '@/constants/design-tokens';
-import { copy } from '@/constants/copy';
-import Animated, { FadeInUp, SlideInUp } from 'react-native-reanimated';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useAnalytics } from '@/hooks/useAnalytics';
+import { useToast } from '@/hooks/useToast';
 
 export default function OTPVerificationScreen() {
   const router = useRouter();
-  const [language] = useState<'en' | 'sw'>('en');
+  const { t } = useLanguage();
+  const { trackOtpVerified } = useAnalytics();
+  const { toasts, hideToast, showSuccess, showError } = useToast();
   const [otpCode, setOtpCode] = useState('');
   const [phoneNumber] = useState('+254 712 345 678'); // Mock phone number
   const [resendCountdown, setResendCountdown] = useState(60);
   const [canResend, setCanResend] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [attemptCount, setAttemptCount] = useState(0);
+  const successScale = useRef(new Animated.Value(0)).current;
+  const successOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -40,36 +47,52 @@ export default function OTPVerificationScreen() {
 
   const handleVerify = async () => {
     if (otpCode.length !== 6) {
-      setError(copy.otp.incorrectCode[language]);
+      setError(t('otp.incorrectCode'));
       return;
     }
 
     setLoading(true);
     setError('');
+    const newAttemptCount = attemptCount + 1;
+    setAttemptCount(newAttemptCount);
 
     // Simulate API call
     setTimeout(() => {
       setLoading(false);
       
       if (otpCode === '123456') {
-        // Success animation and navigation
+        trackOtpVerified(true, 'phone');
         showSuccessAnimation();
-        setTimeout(() => {
-          router.replace('/(tabs)');
-        }, 1500);
+      } else if (newAttemptCount >= 3) {
+        trackOtpVerified(false, 'phone');
+        setError(t('otp.tooManyAttempts'));
       } else {
-        setError(copy.otp.incorrectCode[language]);
+        trackOtpVerified(false, 'phone');
+        setError(t('otp.incorrectCode'));
       }
     }, 1500);
   };
 
   const showSuccessAnimation = () => {
-    // In a real app, you'd use a proper success animation library
-    Alert.alert(
-      'Success!',
-      'Phone number verified successfully',
-      [{ text: 'OK', style: 'default' }]
-    );
+    showSuccess(t('otp.verificationSuccess'));
+    
+    // Green check bubble animation
+    Animated.parallel([
+      Animated.timing(successScale, {
+        toValue: 1,
+        duration: 260,
+        useNativeDriver: true,
+      }),
+      Animated.timing(successOpacity, {
+        toValue: 1,
+        duration: 260,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setTimeout(() => {
+        router.replace('/(tabs)');
+      }, 1000);
+    });
   };
 
   const handleResendCode = () => {
@@ -79,6 +102,7 @@ export default function OTPVerificationScreen() {
     setResendCountdown(60);
     setError('');
     setOtpCode('');
+    setAttemptCount(0);
 
     // Restart countdown
     const timer = setInterval(() => {
@@ -95,28 +119,29 @@ export default function OTPVerificationScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      {toasts.map(toast => (
+        <Toast key={toast.id} message={toast} onHide={hideToast} />
+      ))}
       <View style={styles.content}>
         <TouchableOpacity 
           style={styles.backButton}
-          onPress={() => router.back()}>
+          onPress={() => router.back()}
+          accessibilityLabel="Go back"
+          accessibilityRole="button">
           <Text style={styles.backText}>←</Text>
         </TouchableOpacity>
 
-        <Animated.View 
-          entering={FadeInUp.delay(200)}
-          style={styles.header}>
+        <View style={styles.header}>
           <Text style={styles.title}>
-            {copy.otp.title[language]}
+            {t('otp.title')}
           </Text>
           <Text style={styles.subtitle}>
-            {copy.otp.subtitle[language]} <Text style={styles.phoneNumber}>{phoneNumber}</Text>.{'\n'}
-            {copy.otp.enterCode[language]}
+            {t('otp.subtitle')} <Text style={styles.phoneNumber}>{phoneNumber}</Text>.{'\n'}
+            {t('otp.enterCode')}
           </Text>
-        </Animated.View>
+        </View>
 
-        <Animated.View 
-          entering={SlideInUp.delay(400)}
-          style={styles.otpContainer}>
+        <View style={styles.otpContainer}>
           <OTPInput
             length={6}
             value={otpCode}
@@ -129,14 +154,14 @@ export default function OTPVerificationScreen() {
           {error ? (
             <Text style={styles.errorText}>{error}</Text>
           ) : null}
-        </Animated.View>
+        </View>
 
         <View style={styles.actions}>
           <Button
-            title={copy.otp.verify[language]}
+            title={t('otp.verify')}
             onPress={handleVerify}
             loading={loading}
-            disabled={otpCode.length !== 6}
+            disabled={otpCode.length !== 6 || attemptCount >= 3}
             fullWidth
           />
 
@@ -144,26 +169,45 @@ export default function OTPVerificationScreen() {
             {canResend ? (
               <TouchableOpacity 
                 style={styles.resendButton}
-                onPress={handleResendCode}>
+                onPress={handleResendCode}
+                accessibilityLabel={t('otp.resendCode')}
+                accessibilityRole="button">
                 <Text style={styles.resendText}>
-                  {copy.otp.resendCode[language]}
+                  {t('otp.resendCode')}
                 </Text>
               </TouchableOpacity>
             ) : (
               <Text style={styles.countdownText}>
-                {copy.otp.resendCodeIn[language]} {formatCountdown(resendCountdown)}
+                {t('otp.resendCodeIn')} {formatCountdown(resendCountdown)}
               </Text>
             )}
           </View>
 
           <TouchableOpacity 
             style={styles.changeNumberButton}
-            onPress={() => router.back()}>
+            onPress={() => router.back()}
+            accessibilityLabel={t('otp.changeNumber')}
+            accessibilityRole="button">
             <Text style={styles.changeNumberText}>
-              {copy.otp.changeNumber[language]}
+              {t('otp.changeNumber')}
             </Text>
           </TouchableOpacity>
         </View>
+
+        {/* Success Animation Overlay */}
+        <Animated.View
+          style={[
+            styles.successOverlay,
+            {
+              opacity: successOpacity,
+              transform: [{ scale: successScale }],
+            },
+          ]}
+          pointerEvents="none">
+          <View style={styles.successBubble}>
+            <Text style={styles.successCheck}>✓</Text>
+          </View>
+        </Animated.View>
       </View>
     </SafeAreaView>
   );
@@ -245,5 +289,28 @@ const styles = StyleSheet.create({
     ...Typography.body,
     color: Colors.neutral.text.secondary,
     textDecorationLine: 'underline',
+  },
+  successOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+  },
+  successBubble: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: Colors.semantic.success,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  successCheck: {
+    fontSize: 32,
+    color: Colors.neutral.surface,
+    fontWeight: 'bold',
   },
 });

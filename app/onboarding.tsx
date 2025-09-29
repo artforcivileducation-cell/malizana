@@ -8,12 +8,15 @@ import {
   Dimensions,
   ImageBackground,
   TouchableOpacity,
+  Animated,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button } from '@/components/ui/Button';
+import { Modal } from '@/components/ui/Modal';
 import { PageDots } from '@/components/ui/PageDots';
 import { Colors, Typography, Spacing } from '@/constants/design-tokens';
-import { copy } from '@/constants/copy';
+import { useLanguage } from '@/contexts/LanguageContext';
+import { useAnalytics } from '@/hooks/useAnalytics';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
@@ -25,48 +28,92 @@ const onboardingImages = [
 
 export default function OnboardingScreen() {
   const router = useRouter();
+  const { t } = useLanguage();
+  const { trackOnboardingViewed, trackOnboardingSkipped } = useAnalytics();
   const scrollViewRef = useRef<ScrollView>(null);
   const [currentSlide, setCurrentSlide] = useState(0);
-  const [language] = useState<'en' | 'sw'>('en'); // In real app, get from context
+  const [showActionModal, setShowActionModal] = useState(false);
+  const stickyCtaOpacity = useRef(new Animated.Value(0)).current;
+  const stickyCtaTranslateY = useRef(new Animated.Value(50)).current;
+
+  React.useEffect(() => {
+    // Animate sticky CTA on mount
+    Animated.parallel([
+      Animated.timing(stickyCtaOpacity, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(stickyCtaTranslateY, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
 
   const handleScroll = (event: any) => {
     const slideIndex = Math.round(event.nativeEvent.contentOffset.x / screenWidth);
-    setCurrentSlide(slideIndex);
+    if (slideIndex !== currentSlide) {
+      setCurrentSlide(slideIndex);
+      trackOnboardingViewed(slideIndex);
+    }
   };
 
   const handleSkip = () => {
+    trackOnboardingSkipped();
     router.push('/login');
   };
 
   const handleGetStarted = () => {
+    setShowActionModal(true);
+  };
+
+  const handleLoginChoice = () => {
+    setShowActionModal(false);
+    router.push('/login');
+  };
+
+  const handleSignupChoice = () => {
+    setShowActionModal(false);
     router.push('/signup');
   };
 
-  const renderSlide = (slide: any, index: number) => (
+  const renderSlide = (slide: any, index: number) => {
+    const parallaxOffset = useRef(new Animated.Value(0)).current;
+
+    return (
     <View key={slide.id} style={styles.slide}>
-      <ImageBackground
-        source={{ uri: onboardingImages[index] }}
-        style={styles.slideImage}
-        resizeMode="cover">
+      <Animated.View style={styles.imageContainer}>
+        <ImageBackground
+          source={{ uri: onboardingImages[index] }}
+          style={styles.slideImage}
+          resizeMode="cover">
+        </ImageBackground>
+      </Animated.View>
         <View style={styles.slideOverlay}>
           <View style={styles.slideContent}>
             <Text style={styles.slideTitle}>
-              {language === 'en' ? slide.titleEn : slide.titleSw}
+              {t(`onboarding.slides.${index}.titleEn`)}
             </Text>
             <Text style={styles.slideDescription}>
-              {language === 'en' ? slide.descriptionEn : slide.descriptionSw}
+              {t(`onboarding.slides.${index}.descriptionEn`)}
             </Text>
           </View>
         </View>
-      </ImageBackground>
     </View>
-  );
+    );
+  };
 
   return (
     <SafeAreaView style={styles.container}>
-      <TouchableOpacity style={styles.skipButton} onPress={handleSkip}>
+      <TouchableOpacity 
+        style={styles.skipButton} 
+        onPress={handleSkip}
+        accessibilityLabel={t('onboarding.skip')}
+        accessibilityRole="button">
         <Text style={styles.skipText}>
-          {copy.onboarding.skip[language]}
+          {t('onboarding.skip')}
         </Text>
       </TouchableOpacity>
 
@@ -77,22 +124,51 @@ export default function OnboardingScreen() {
         showsHorizontalScrollIndicator={false}
         onScroll={handleScroll}
         scrollEventThrottle={16}>
-        {copy.onboarding.slides.map((slide, index) => renderSlide(slide, index))}
+        {[0, 1, 2].map((index) => renderSlide({ id: index }, index))}
       </ScrollView>
 
-      <View style={styles.footer}>
+      <Animated.View 
+        style={[
+          styles.footer,
+          {
+            opacity: stickyCtaOpacity,
+            transform: [{ translateY: stickyCtaTranslateY }],
+          },
+        ]}>
         <PageDots total={copy.onboarding.slides.length} active={currentSlide} />
         
         <Text style={styles.pageIndicator}>
-          {currentSlide + 1}/{copy.onboarding.slides.length}
+          {currentSlide + 1}/3
         </Text>
         
         <Button
-          title={copy.onboarding.getStarted[language]}
+          title={t('onboarding.getStarted')}
           onPress={handleGetStarted}
           fullWidth
         />
-      </View>
+      </Animated.View>
+
+      <Modal
+        visible={showActionModal}
+        onClose={() => setShowActionModal(false)}
+        size="small">
+        <View style={styles.actionModalContent}>
+          <Text style={styles.actionModalTitle}>
+            {t('onboarding.chooseAction')}
+          </Text>
+          <Button
+            title={t('onboarding.signupOption')}
+            onPress={handleSignupChoice}
+            fullWidth
+          />
+          <Button
+            title={t('onboarding.loginOption')}
+            onPress={handleLoginChoice}
+            variant="ghost"
+            fullWidth
+          />
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -119,11 +195,17 @@ const styles = StyleSheet.create({
     width: screenWidth,
     height: screenHeight * 0.7,
   },
+  imageContainer: {
+    flex: 1,
+  },
   slideImage: {
     flex: 1,
-    justifyContent: 'flex-end',
   },
   slideOverlay: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     padding: Spacing.md,
     paddingBottom: Spacing.xxxl,
@@ -152,5 +234,15 @@ const styles = StyleSheet.create({
     color: Colors.neutral.surface + 'CC',
     textAlign: 'center',
     marginBottom: Spacing.lg,
+  },
+  actionModalContent: {
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  actionModalTitle: {
+    ...Typography.h3,
+    color: Colors.neutral.text.primary,
+    textAlign: 'center',
+    marginBottom: Spacing.md,
   },
 });

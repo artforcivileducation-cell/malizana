@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, StyleSheet, Animated } from 'react-native';
+import { View, StyleSheet, Animated, useEffect } from 'react-native';
 import { Colors, Spacing } from '@/constants/design-tokens';
 
 interface PageDotsProps {
@@ -8,6 +8,20 @@ interface PageDotsProps {
 }
 
 export const PageDots: React.FC<PageDotsProps> = ({ total, active }) => {
+  const scaleValues = React.useRef(
+    Array.from({ length: total }, () => new Animated.Value(1))
+  ).current;
+
+  useEffect(() => {
+    scaleValues.forEach((scale, index) => {
+      Animated.timing(scale, {
+        toValue: index === active ? 1.2 : 1,
+        duration: 200,
+        useNativeDriver: true,
+      }).start();
+    });
+  }, [active, scaleValues]);
+
   return (
     <View style={styles.container}>
       {Array.from({ length: total }, (_, index) => (
@@ -16,6 +30,9 @@ export const PageDots: React.FC<PageDotsProps> = ({ total, active }) => {
           style={[
             styles.dot,
             index === active && styles.activeDot,
+            {
+              transform: [{ scale: scaleValues[index] }],
+            },
           ]}
         />
       ))}

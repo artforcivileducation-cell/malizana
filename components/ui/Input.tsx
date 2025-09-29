@@ -51,12 +51,15 @@ export const Input: React.FC<InputProps> = ({
           keyboardType={keyboardType}
           secureTextEntry={secureTextEntry}
           autoCapitalize={autoCapitalize}
+          accessibilityLabel={label || placeholder}
+          accessibilityRole="text"
         />
         {rightIcon && (
           <TouchableOpacity 
             style={styles.rightIcon} 
             onPress={onRightIconPress}
-            disabled={!onRightIconPress}>
+            disabled={!onRightIconPress}
+            accessibilityRole="button">
             {rightIcon}
           </TouchableOpacity>
         )}

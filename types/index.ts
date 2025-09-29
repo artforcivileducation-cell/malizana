@@ -7,7 +7,7 @@ export interface User {
 }
 
 export interface Language {
-  code: 'en' | 'sw';
+  code: 'en' | 'sw' | 'fr' | 'de';
   name: string;
   nativeName: string;
 }
@@ -26,4 +26,11 @@ export interface OnboardingSlide {
   descriptionEn: string;
   descriptionSw: string;
   image: string;
+}
+
+export interface ToastMessage {
+  id: string;
+  type: 'success' | 'error' | 'info';
+  message: string;
+  duration?: number;
 }

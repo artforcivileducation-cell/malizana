@@ -1,5 +1,5 @@
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { TouchableOpacity, Text, StyleSheet, ActivityIndicator, Animated } from 'react-native';
 import { Colors, Typography, BorderRadius, Shadows } from '@/constants/design-tokens';
 
 interface ButtonProps {
@@ -21,6 +21,24 @@ export const Button: React.FC<ButtonProps> = ({
   loading = false,
   fullWidth = false,
 }) => {
+  const scaleValue = new Animated.Value(1);
+
+  const handlePressIn = () => {
+    Animated.timing(scaleValue, {
+      toValue: 0.98,
+      duration: 160,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.timing(scaleValue, {
+      toValue: 1,
+      duration: 160,
+      useNativeDriver: true,
+    }).start();
+  };
+
   const getButtonStyle = () => {
     const baseStyle = [styles.button];
     
@@ -72,19 +90,25 @@ export const Button: React.FC<ButtonProps> = ({
   };
 
   return (
-    <TouchableOpacity
-      style={getButtonStyle()}
-      onPress={onPress}
-      disabled={disabled || loading}
-      activeOpacity={0.8}>
-      {loading ? (
-        <ActivityIndicator 
-          color={variant === 'primary' ? Colors.neutral.surface : Colors.primary.main} 
-        />
-      ) : (
-        <Text style={getTextStyle()}>{title}</Text>
-      )}
-    </TouchableOpacity>
+    <Animated.View style={{ transform: [{ scale: scaleValue }] }}>
+      <TouchableOpacity
+        style={getButtonStyle()}
+        onPress={onPress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        disabled={disabled || loading}
+        activeOpacity={1}
+        accessibilityLabel={title}
+        accessibilityRole="button">
+        {loading ? (
+          <ActivityIndicator 
+            color={variant === 'primary' ? Colors.neutral.surface : Colors.primary.main} 
+          />
+        ) : (
+          <Text style={getTextStyle()}>{title}</Text>
+        )}
+      </TouchableOpacity>
+    </Animated.View>
   );
 };
 

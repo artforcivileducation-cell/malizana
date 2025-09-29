@@ -2,9 +2,11 @@ import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, ImageBackground, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Colors, Typography, Spacing } from '@/constants/design-tokens';
+import { useLanguage } from '@/contexts/LanguageContext';
 
 export default function SplashScreen() {
   const router = useRouter();
+  const { t } = useLanguage();
   const logoScale = new Animated.Value(0);
   const logoOpacity = new Animated.Value(0);
 
@@ -51,8 +53,7 @@ export default function SplashScreen() {
           <View style={styles.logoPlaceholder}>
             <Text style={styles.logoText}>TREEPS</Text>
           </View>
-          <Text style={styles.tagline}>Trips by local guides</Text>
-          <Text style={styles.taglineSwahili}>Safari za waongozaji wa eneo</Text>
+          <Text style={styles.tagline}>{t('splash.tagline')}</Text>
         </Animated.View>
       </View>
     </ImageBackground>
@@ -91,12 +92,6 @@ const styles = StyleSheet.create({
   tagline: {
     ...Typography.body,
     color: Colors.neutral.surface,
-    textAlign: 'center',
-    marginBottom: Spacing.xs,
-  },
-  taglineSwahili: {
-    ...Typography.caption,
-    color: Colors.neutral.surface + 'CC',
     textAlign: 'center',
   },
 });
