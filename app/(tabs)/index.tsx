@@ -14,9 +14,9 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.content}>
         <View style={styles.header}>
-          <Text style={styles.title}>Welcome to Treeps!</Text>
+          <Text style={styles.title}>Welcome to Malizana!</Text>
           <Text style={styles.subtitle}>
-            Karibu Treeps! 🎉
+            Karibu Malizana! 🎉
           </Text>
         </View>
 

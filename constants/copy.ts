@@ -10,8 +10,8 @@ export const languages: Language[] = [
 export const copy = {
   splash: {
     tagline: {
-      en: 'Treeps — Trips by local guides',
-      sw: 'Treeps — Safari za waongozaji wa eneo',
+      en: 'Malizana — Trips by local guides',
+      sw: 'Malizana — Safari za waongozaji wa eneo',
     },
   },
   languageSelect: {

@@ -51,7 +51,7 @@ export default function SplashScreen() {
           ]}>
           {/* Placeholder for Lottie animation - using styled text for now */}
           <View style={styles.logoPlaceholder}>
-            <Text style={styles.logoText}>TREEPS</Text>
+            <Text style={styles.logoText}>MALIZANA</Text>
           </View>
           <Text style={styles.tagline}>{t('splash.tagline')}</Text>
         </Animated.View>
