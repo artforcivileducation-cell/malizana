@@ -379,6 +379,6 @@ const styles = StyleSheet.create({
   tripCardContainer: {
     flex: 1,
     marginHorizontal: Spacing.xs,
-  };
+  },
 
 });
