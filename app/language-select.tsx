@@ -82,6 +82,7 @@ export default function LanguageSelectScreen() {
             onPress={() => setShowRegionModal(true)}
             accessibilityLabel={t('languageSelect.setRegion')}
             accessibilityRole="button">
+            <Text style={styles.setRegionText}>
               {t('languageSelect.setRegion')}
             </Text>
           </TouchableOpacity>
