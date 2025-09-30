@@ -99,7 +99,7 @@ export const Button: React.FC<ButtonProps> = ({
         disabled={disabled || loading}
         activeOpacity={1}
         accessibilityLabel={title}
-        accessibilityRole="button">
+        role="button">
         {loading ? (
           <ActivityIndicator 
             color={variant === 'primary' ? Colors.neutral.surface : Colors.primary.main} 
