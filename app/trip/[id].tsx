@@ -126,7 +126,6 @@ export default function TripDetailScreen() {
 
   const handleShare = () => {
     // In real app, implement native sharing
-    console.log('Share trip:', trip.title);
   };
 
   const handleCheckAvailability = () => {
